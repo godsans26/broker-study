@@ -1,10 +1,17 @@
-const specialty = (() => {
-  const items = {ox:[], written:[]};
-  for (const q of bank.questions) {
-    if (q.subject === 'property-insurance' && (q.kind === 'ox' || q.kind === 'written')) items[q.kind].push(q);
-  }
-  const records = new Map();
-  const key = 'adjuster:specialty:v1:';
+// Keep the original specialty storage namespace for learners upgrading the app.
+const practiceSets = new Map([
+  ['property-insurance', {name:'특종', key:'adjuster:specialty:v1:'}],
+  ['marine', {name:'해상보험', key:'adjuster:marine:v1:'}]
+]);
+for (const [id, set] of practiceSets) {
+  set.ox = bank.questions.filter(q => q.subject === id && q.kind === 'ox');
+  set.written = bank.questions.filter(q => q.subject === id && q.kind === 'written');
+  set.categories = ['기출','기출 변형','예상'].filter(c => set.written.some(q => q.category === c));
+  set.records = new Map();
+}
+
+const practiceRoom = (() => {
+  let items, records, key;
   const field = id => byId(id);
   let mode, list, current, position;
   const topic = field('topic'), category = field('category'), status = field('status');
@@ -33,12 +40,32 @@ const specialty = (() => {
   function save() { write(current.id, record(current)); }
   const done = q => q.kind === 'ox' ? Boolean(record(q).choice) : record(q).submitted;
 
-  // The source uses bold text and nested dash lists. Never execute source HTML.
+  // Render the source as text, including pipe tables with blank lines between rows.
   function markdown(target, source) {
     target.replaceChildren();
     const lists = [];
-    for (const line of source.split('\n')) {
-      if (!line.trim()) continue;
+    const lines = source.split('\n').filter(line => line.trim());
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.startsWith('|') && /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(lines[i+1])) {
+        lists.length = 0;
+        const table = document.createElement('table');
+        const head = table.createTHead().insertRow();
+        const cells = row => row.slice(1,-1).split('|').map(cell => cell.trim());
+        for (const label of cells(line)) {
+          const th = textElement('th', label);
+          th.scope = 'col';
+          head.append(th);
+        }
+        const body = table.createTBody();
+        i++;
+        while (lines[i+1]?.startsWith('|')) {
+          const row = body.insertRow();
+          for (const value of cells(lines[++i])) row.insertCell().textContent = value;
+        }
+        target.append(table);
+        continue;
+      }
       const bullet = line.match(/^( *)- (.*)$/);
       let node;
       if (bullet) {
@@ -83,13 +110,17 @@ const specialty = (() => {
     select.replaceChildren(...choices.map(([value,label]) => new Option(label,value)));
   }
 
-  function open(type) {
+  function open(collection, type) {
+    items = collection;
+    records = collection.records;
+    key = collection.key;
+    field('record-title').textContent = collection.name + ' 학습 기록';
     mode = type;
     const written = type === 'written';
     const saved = read('position-' + type);
     const topics = [...new Set(items[type].map(q => q.topic))];
     options(topic, [['','전체 주제'],...topics.map(t => [t,t])]);
-    const categories = ['기출','기출 변형','예상'];
+    const categories = collection.categories;
     options(category, [['','전체 구분'], ...categories.map(c => [c,c + ' (' + items.written.filter(q => q.category === c).length + ')'])]);
     category.hidden = !written;
     const filters = [['','전체 문항'],['new','미풀이'],['flag','복습 표시']];

@@ -68,7 +68,8 @@ async function sync(page) {
     check((await page.locator('#subject-title').textContent()).includes('책임·화재·기술보험'),'specialty insurance selected initially');
     const bank = JSON.parse(fs.readFileSync('data/adjuster.json','utf8'));
     const specialty = JSON.parse(fs.readFileSync('data/specialty.json','utf8'));
-    bank.questions.push(...specialty);
+    const marine = JSON.parse(fs.readFileSync('data/marine.json','utf8'));
+    bank.questions.push(...specialty,...marine);
     check(await page.evaluate(()=>!window.StudyAdapter && !window.StudySync),'independent adjuster catalogue');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(document.getElementById('adjuster-bank').textContent)),bank);
     const ox=specialty.filter(q=>q.kind==='ox'), written=specialty.filter(q=>q.kind==='written');
@@ -93,6 +94,33 @@ async function sync(page) {
     await page.reload();
     check(await keywords.first().isChecked(),'self-assessment survives offline reload');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile written feedback fits');
+    // Switching subjects keeps the selected mode, but answers and positions are independent.
+    const marineOx=marine.filter(q=>q.kind==='ox'), marineWritten=marine.filter(q=>q.kind==='written');
+    check(marineOx.length===254 && marineWritten.length===128 && new Set(bank.questions.map(q=>q.id)).size===bank.questions.length,'382 marine questions with distinct IDs across subjects');
+    const selectMarine=page.locator('#subjects button[data-id="marine"]'), selectSpecialty=page.locator('#subjects button[data-id="property-insurance"]');
+    await selectMarine.click();
+    check((await oxTab.textContent()).includes('254') && (await writtenTab.textContent()).includes('128'),'marine tab counts');
+    check(await page.locator('#topic option').count()===11,'all topics plus ten marine topics');
+    check(await page.locator('#category option[value="기출 변형"]').count()===0,'no modified exam category for marine');
+    for (const [category,count] of [['예상',53],['기출',75]]) {
+      await page.locator('#category').selectOption(category);
+      check(await page.locator('#jump option').count()===count,'marine written count for '+category);
+    }
+    check(await page.locator('#question-id').textContent()==='HS-WR-A-01' && await feedback.isHidden() && await submitAnswer.isDisabled(),'marine starts with blank written answer');
+    await page.locator('#draft').fill('공동의 안전을 위한 피난항 입항비용');
+    await submitAnswer.click();
+    check(await page.locator('#model-answer').isVisible() && await keywords.count()===marineWritten[0].keywords.length && !await keywords.first().isChecked(),'marine has its own self-assessment');
+    await page.locator('#jump').selectOption('HS-WR-E-02');
+    check(await page.locator('#stem th').count()===2 && await page.locator('#stem td').count()===2,'marine collision table retains both ships');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile marine table fits');
+    await oxTab.click();
+    check(await page.locator('#question-id').textContent()==='HS-OX-A-01' && await feedback.isHidden(),'marine OX starts independently');
+    await page.locator('#choice-x').click();
+    check((await page.locator('#verdict').textContent()).startsWith('정답입니다') && (await page.locator('#explanation').innerText()).includes(marineOx[0].explanation),'marine X answer and explanation');
+    await selectSpecialty.click();
+    check(await page.locator('#question-id').textContent()===ox[1].id && await feedback.isHidden(),'specialty OX position preserved');
+    await writtenTab.click();
+    check(await keywords.first().isChecked() && await page.locator('#draft').inputValue()==='동일한 피보험이익 및 동일한 사고','specialty answer and keywords preserved');
     const tracks=page.locator('#tracks button'), subjects=page.locator('#subjects button');
     check(await tracks.count()===4,'four adjuster exam tracks');
     for (const [i,count] of [3,3,2,4].entries()) {

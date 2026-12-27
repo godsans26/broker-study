@@ -1,6 +1,7 @@
-"""Convert the two specialty insurance Markdown banks to data/specialty.json.
+"""Convert a pair of written and OX Markdown files into an adjuster question bank.
 
 Usage: python3 tools/import-specialty.py tmp/wr.md tmp/ox.md
+       python3 tools/import-specialty.py --marine tmp/marine-wr.md tmp/marine-ox.md
 The original Markdown files are not required to build the app.
 """
 import argparse
@@ -9,10 +10,22 @@ import json
 from pathlib import Path
 import re
 
-OUTPUT = Path(__file__).resolve().parents[1] / 'data' / 'specialty.json'
-COUNTS = {
+DATA = Path(__file__).resolve().parents[1] / 'data'
+SPECIALTY = {
+    'file': 'specialty.json', 'subject': 'property-insurance', 'id_prefix': '',
+    'topics': 'ABCDEFGHIJKLM',
     'WR': [2, 15, 7, 7, 16, 14, 18, 8, 14, 10, 12, 13, 11],
     'OX': [21, 28, 18, 17, 21, 15, 27, 15, 26, 19, 17, 17, 17],
+    'categories': {'기출': 78, '기출 변형': 17, '예상': 52},
+    'answers': {'O': 127, 'X': 131}, 'keywords': 871,
+}
+MARINE = {
+    'file': 'marine.json', 'subject': 'marine', 'id_prefix': 'HS-',
+    'topics': 'ABCDEFGHIJ',
+    'WR': [15, 6, 14, 10, 11, 7, 16, 19, 10, 20],
+    'OX': [28, 25, 25, 25, 25, 24, 25, 26, 23, 28],
+    'categories': {'기출': 75, '예상': 53},
+    'answers': {'O': 128, 'X': 126}, 'keywords': 883,
 }
 FIELDS = {
     'WR': [('구분', 'category'), ('주제', 'topic'), ('빈출 묶음', 'group'),
@@ -28,20 +41,20 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def parse(path, prefix):
+def parse(path, prefix, spec):
     source = path.read_text(encoding='utf-8-sig')
     intro, *topics = re.split(r'(?m)^## (?=[A-M] )', source)
     require(not re.search(r'(?m)^### ', intro), path)
     questions = []
     rebuilt = []
-    for code, topic, count in zip('ABCDEFGHIJKLM', topics, COUNTS[prefix], strict=True):
+    for code, topic, count in zip(spec['topics'], topics, spec[prefix], strict=True):
         title, *blocks = topic.rstrip('\n').split('\n\n### ')
         require(title.startswith(code + ' ') and len(blocks) == count, f'{prefix} topic {code}')
         rebuilt.append('## ' + title)
         for i, block in enumerate(blocks, 1):
             qid, body = block.split('\n\n', 1)
-            require(qid == f'{prefix}-{code}-{i:02d}', f'Unexpected ID {qid}')
-            q = dict(id=qid, subject='property-insurance', kind='written' if prefix == 'WR' else 'ox')
+            require(qid == f"{spec['id_prefix']}{prefix}-{code}-{i:02d}", f'Unexpected ID {qid}')
+            q = dict(id=qid, subject=spec['subject'], kind='written' if prefix == 'WR' else 'ox')
             metadata, *sections = body.split('\n\n#### ')
             for line, (label, key) in zip(metadata.splitlines(), FIELDS[prefix], strict=True):
                 q[key] = line.removeprefix(f'- {label}: ')
@@ -67,19 +80,21 @@ def parse(path, prefix):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--marine', action='store_true', help='Import HS-prefixed marine questions into data/marine.json')
     parser.add_argument('written', type=Path)
     parser.add_argument('ox', type=Path)
     args = parser.parse_args()
-    written = parse(args.written, 'WR')
-    ox = parse(args.ox, 'OX')
-    require(Counter(q['category'] for q in written) == {'기출': 78, '기출 변형': 17, '예상': 52},
+    spec = MARINE if args.marine else SPECIALTY
+    written = parse(args.written, 'WR', spec)
+    ox = parse(args.ox, 'OX', spec)
+    require(Counter(q['category'] for q in written) == spec['categories'],
             'Written categories do not match the source totals')
-    require(Counter(q['answer'] for q in ox) == {'O': 127, 'X': 131}, 'OX totals do not match')
+    require(Counter(q['answer'] for q in ox) == spec['answers'], 'OX totals do not match')
     require({q['topic'] for q in ox} == {q['topic'] for q in written}, 'Topic labels differ')
     keywords = sum(len(q['keywords']) for q in written)
-    require(keywords == 871, 'Unexpected number of self-check keywords')
+    require(keywords == spec['keywords'], 'Unexpected number of self-check keywords')
     bank = ox + written
-    OUTPUT.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (DATA / spec['file']).write_text(json.dumps(bank, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(ox)} OX, {len(written)} written, {keywords} keywords. Markdown round trip verified.')
 
 

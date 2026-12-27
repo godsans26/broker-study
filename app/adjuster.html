@@ -127,7 +127,7 @@ __SPECIALTY_CSS__
       </div>
       <div id="subjects" role="group" aria-label="과목"></div>
       <div id="study-record" hidden>
-        <h2>특종 학습 기록</h2>
+        <h2 id="record-title"></h2>
         <div class="meter-label"><span>OX 개념 확인</span><strong id="ox-count"></strong></div>
         <progress id="ox-progress" aria-label="OX 풀이 진도"></progress>
         <div id="ox-score"></div>
@@ -296,8 +296,8 @@ __SPECIALTY_CSS__
     const [subjectId, kindId] = location.hash.slice(1).split('/');
     const nextTrack = bank.tracks.find(t => t.subjects.some(s => s.id === subjectId)) || initialTrack;
     const nextSubject = nextTrack.subjects.find(s => s.id === subjectId) || firstSubject(nextTrack);
-    const isSpecial = nextSubject.id === 'property-insurance';
-    const kinds = isSpecial ? specialKinds : standardKinds;
+    const collection = practiceSets.get(nextSubject.id);
+    const kinds = collection ? specialKinds : standardKinds;
     const nextKind = kinds.find(k => k.id === kindId) || kinds[0];
     if (subject === nextSubject && kind === nextKind) return;
     if (track !== nextTrack) {
@@ -312,19 +312,20 @@ __SPECIALTY_CSS__
     mark('subjects', subject);
     mark('kinds', kind);
     byId('subject-title').textContent = subject.title || subject.name;
-    byId('subject-scope').textContent = isSpecial
-      ? '2차 재물 · 특종' + (kind.id === 'ox' ? ' · OX는 개념 확인용입니다.' : ' · 기출, 기출 변형, 예상문제')
-      : [track.label, track.format, subject.scope].filter(Boolean).join(' · ');
+    const context = collection
+      ? [track.label, subject.scope || collection.name, kind.id === 'ox' ? 'OX는 개념 확인용입니다.' : collection.categories.join(' · ')]
+      : [track.label, track.format, subject.scope];
+    byId('subject-scope').textContent = context.filter(Boolean).join(' · ');
     const questions = bank.questions.filter(q => q.subject === subject.id);
     for (const button of byId('kinds').children) {
       button.querySelector('span').textContent = questions.filter(q => q.kind === button.dataset.id).length;
     }
     const results = questions.filter(q => q.kind === kind.id);
-    byId('specialty').hidden = byId('study-record').hidden = !isSpecial;
-    byId('empty').hidden = results.length > 0 || isSpecial;
+    byId('specialty').hidden = byId('study-record').hidden = !collection;
+    byId('empty').hidden = results.length > 0 || Boolean(collection);
     byId('questions').replaceChildren();
-    if (isSpecial) {
-      specialty.open(kind.id);
+    if (collection) {
+      practiceRoom.open(collection, kind.id);
       return;
     }
     byId('empty-message').textContent = '아직 등록된 ' + kind.label + '가 없습니다.';

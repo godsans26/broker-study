@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'publish-public'
 assert (DEST / '.git').exists(), 'Clone the intended repository into publish first'
 files = ['index.html','기출전용/index.html','package.json','package-lock.json','.gitignore','README.md',
-         'data/adjuster.json','data/specialty.json','tools/import-specialty.py','data/risk.json','data/finance.json',
+         'data/adjuster.json','data/specialty.json','data/marine.json','tools/import-specialty.py','data/risk.json','data/finance.json',
          'tools/package-app.py','tools/serve.cjs','tools/prepare-publish.py','.gitattributes']
 for directory in ['app','supabase','tests','.github/workflows']:
     files.extend(str(p.relative_to(ROOT)) for p in (ROOT / directory).rglob('*') if p.is_file())

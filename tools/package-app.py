@@ -29,21 +29,26 @@ finance_bank = json.loads(read(ROOT / 'data/finance.json'))
 risk_bank = json.loads(read(ROOT / 'data/risk.json'))
 adjuster_bank = json.loads(read(ROOT / 'data/adjuster.json'))
 subjects = [s['id'] for track in adjuster_bank['tracks'] for s in track['subjects']]
-assert len(subjects) == len(set(subjects)) and 'property-insurance' in subjects
+assert len(subjects) == len(set(subjects)) and {'property-insurance', 'marine'}.issubset(subjects)
 for question in adjuster_bank['questions']:
     assert question['subject'] in subjects and question['kind'] in ('past', 'practice')
     assert all(str(question[k]).strip() for k in ('title', 'stem', 'answer'))
 
-specialty = json.loads(read(ROOT / 'data/specialty.json'))
-assert len({q['id'] for q in specialty}) == len(specialty)
-for q in specialty:
-    assert q['subject'] == 'property-insurance' and q['kind'] in ('ox', 'written')
-    assert all(q[key].strip() for key in ['stem','answer','explanation','topic','reference'])
-    if q['kind'] == 'ox':
-        assert q['answer'] in ('O','X')
-    else:
-        assert q['keywords'] and q['category'] in ('기출','기출 변형','예상') and q['group'] and q['points']
-adjuster_bank['questions'].extend(specialty)
+adjuster_ids = set()
+for name, subject, prefix in [('specialty','property-insurance',''), ('marine','marine','HS-')]:
+    questions = json.loads(read(ROOT / f'data/{name}.json'))
+    assert {q['kind'] for q in questions} == {'ox', 'written'}
+    for q in questions:
+        code = 'OX-' if q['kind'] == 'ox' else 'WR-'
+        assert q['subject'] == subject and q['id'].startswith(prefix + code)
+        assert q['id'] not in adjuster_ids, q['id']
+        adjuster_ids.add(q['id'])
+        assert all(q[key].strip() for key in ['stem','answer','explanation','topic','reference'])
+        if q['kind'] == 'ox':
+            assert q['answer'] in ('O','X')
+        else:
+            assert q['keywords'] and q['category'] in ('기출','기출 변형','예상') and q['group'] and q['points']
+    adjuster_bank['questions'].extend(questions)
 
 def adjuster_page(platform_head='', platform_scripts=''):
     template = read(APP / 'adjuster.html')
@@ -166,7 +171,7 @@ for kind in ['web', 'portable']:
     precache = ['index.html','adjuster.html','practice.html','finance.html','risk.html','past/index.html','setup.html','platform.css','platform.js','sync-core.js','sync-client.js','adapter.js','manifest.webmanifest','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','vendor/supabase.js']
     worker = read(APP / 'sw-template.js').replace('__VERSION__', build).replace('__PRECACHE__', json_script(precache))
     put(target / 'sw.js', worker)
-    put(target / '사용법.txt', '손해보험중개사 · 손해사정사 학습실\n\n압축을 먼저 풀고 index.html을 더블클릭하세요. 상단의 손해사정사를 누르거나 adjuster.html을 직접 열면 특종 OX 258문항과 약술형 147문항을 풀 수 있습니다.\n손사 답안과 복습 표시는 현재 브라우저에만 저장됩니다.\nWindows와 macOS에서 설치 없이 실행됩니다.\n폴더 안 파일들은 함께 보관하세요. 중개사 JSON 진행 기록은 해당 중개사 문제집에서 불러올 수 있습니다.\n아이폰 앱 설치와 자동 업데이트: https://godsans26.github.io/broker-study/\n중개사 학습 기록은 동기화 서버가 연결되어야 계정 간 공유가 가능합니다. setup.html을 참고하세요.\n공개 배포본에는 원문 PDF가 포함되지 않습니다. 문제와 해설은 HTML 안에 포함됩니다.\n')
+    put(target / '사용법.txt', '손해보험중개사 · 손해사정사 학습실\n\n압축을 먼저 풀고 index.html을 더블클릭하세요. 상단의 손해사정사를 누르거나 adjuster.html을 직접 열면 2차 재물에서 해상보험이나 책임·화재·기술보험을 선택할 수 있습니다.\n해상보험은 OX 254문항과 약술형 128문항, 특종은 OX 258문항과 약술형 147문항입니다.\n손사 답안과 복습 표시는 현재 브라우저에만 저장됩니다.\nWindows와 macOS에서 설치 없이 실행됩니다.\n폴더 안 파일들은 함께 보관하세요. 중개사 JSON 진행 기록은 해당 중개사 문제집에서 불러올 수 있습니다.\n아이폰 앱 설치와 자동 업데이트: https://godsans26.github.io/broker-study/\n중개사 학습 기록은 동기화 서버가 연결되어야 계정 간 공유가 가능합니다. setup.html을 참고하세요.\n공개 배포본에는 원문 PDF가 포함되지 않습니다. 문제와 해설은 HTML 안에 포함됩니다.\n')
 
 RELEASES.mkdir(exist_ok=True)
 put(RELEASES / '손해사정사_학습실.html', adjuster_page())
