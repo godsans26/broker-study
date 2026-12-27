@@ -4,7 +4,21 @@
   window.StudyBase = base;
   const bar = document.createElement('nav'); bar.className = 'study-bar'; bar.setAttribute('aria-label', '학습실');
   bar.innerHTML = '<a class="study-home-link">← 학습실</a><div class="study-tools"><span id="study-connection" class="study-dot" role="status"></span><button type="button" id="study-update" hidden>새 버전 적용</button><button type="button" data-open-install>설치·도움말</button><button type="button" id="study-account-open">동기화</button></div>';
-  bar.querySelector('a').href = new URL('index.html', base).href; document.body.prepend(bar);
+  const homeLink = bar.querySelector('a');
+  homeLink.href = new URL('index.html', base).href;
+  const room = document.documentElement.dataset.study;
+  if (room === 'adjuster') bar.querySelector('#study-account-open').remove();
+  if (room === 'home' || room === 'adjuster') {
+    bar.classList.add('room-bar');
+    homeLink.innerHTML = '<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#295940"/><path fill="#fcfae9" d="M7 9.5q6-1 10 2v16q-4-3-10-2zm22 0q-6-1-10 2v16q4-3 10-2z"/><path fill="#dfa951" d="M23 8h3v9l-1.5-1.5L23 17z"/></svg><span>보험 학습실</span>';
+    homeLink.setAttribute('aria-label', '보험 학습실 홈');
+    const exams = document.createElement('div');
+    exams.className = 'exam-switch';
+    exams.innerHTML = '<a href="index.html">손해보험중개사</a><a href="adjuster.html">손해사정사</a>';
+    exams.children[room === 'home' ? 0 : 1].setAttribute('aria-current', 'page');
+    homeLink.after(exams);
+  }
+  document.body.prepend(bar);
   const menuButton = document.createElement('button');
   menuButton.id = 'study-menu-toggle'; menuButton.type = 'button';
   menuButton.textContent = '☰'; menuButton.setAttribute('aria-label', '학습 메뉴');

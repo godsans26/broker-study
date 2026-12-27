@@ -1,0 +1,37 @@
+{
+  "tracks": [
+    {
+      "id": "common", "label": "1차 공통", "format": "객관식",
+      "subjects": [
+        {"id": "business-law", "name": "보험업법", "icon": "law"},
+        {"id": "contract-law", "name": "보험계약법", "scope": "상법 보험편", "icon": "contract"},
+        {"id": "adjustment", "name": "손해사정이론", "icon": "book"}
+      ]
+    },
+    {
+      "id": "property", "label": "2차 재물", "format": "주관식",
+      "subjects": [
+        {"id": "accounting", "name": "회계원리", "icon": "calculator"},
+        {"id": "marine", "name": "해상보험", "title": "해상보험의 이론과 실무", "scope": "상법 해상편 포함", "icon": "ship"},
+        {"id": "property-insurance", "name": "책임·화재·기술보험", "title": "책임·화재·기술보험 등의 이론과 실무", "icon": "building"}
+      ]
+    },
+    {
+      "id": "vehicle", "label": "2차 차량", "format": "주관식",
+      "subjects": [
+        {"id": "vehicle-damage", "name": "자동차보험", "title": "자동차보험의 이론과 실무", "scope": "대물배상 및 차량손해", "icon": "car"},
+        {"id": "maintenance", "name": "자동차 구조 및 정비", "title": "자동차 구조 및 정비이론과 실무", "icon": "wrench"}
+      ]
+    },
+    {
+      "id": "injury", "label": "2차 신체", "format": "주관식",
+      "subjects": [
+        {"id": "medicine", "name": "의학이론", "icon": "medical"},
+        {"id": "workers-comp", "name": "책임·근로자재해보상보험", "title": "책임보험·근로자재해보상보험의 이론과 실무", "icon": "shield"},
+        {"id": "third-insurance", "name": "제3보험", "title": "제3보험의 이론과 실무", "icon": "contract"},
+        {"id": "vehicle-injury", "name": "자동차보험", "title": "자동차보험의 이론과 실무", "scope": "대인배상 및 자기신체손해", "icon": "car"}
+      ]
+    }
+  ],
+  "questions": []
+}

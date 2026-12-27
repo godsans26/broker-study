@@ -27,6 +27,29 @@ practice_bank = json.loads(re.search(r'<script id="questions" type="application/
 assert len(practice_bank) == 150 and len(bank['questions']) == 1080
 finance_bank = json.loads(read(ROOT / 'data/finance.json'))
 risk_bank = json.loads(read(ROOT / 'data/risk.json'))
+adjuster_bank = json.loads(read(ROOT / 'data/adjuster.json'))
+subjects = [s['id'] for track in adjuster_bank['tracks'] for s in track['subjects']]
+assert len(subjects) == len(set(subjects)) and 'property-insurance' in subjects
+for question in adjuster_bank['questions']:
+    assert question['subject'] in subjects and question['kind'] in ('past', 'practice')
+    assert all(str(question[k]).strip() for k in ('title', 'stem', 'answer'))
+
+specialty = json.loads(read(ROOT / 'data/specialty.json'))
+assert len({q['id'] for q in specialty}) == len(specialty)
+for q in specialty:
+    assert q['subject'] == 'property-insurance' and q['kind'] in ('ox', 'written')
+    assert all(q[key].strip() for key in ['stem','answer','explanation','topic','reference'])
+    if q['kind'] == 'ox':
+        assert q['answer'] in ('O','X')
+    else:
+        assert q['keywords'] and q['category'] in ('기출','기출 변형','예상') and q['group'] and q['points']
+adjuster_bank['questions'].extend(specialty)
+
+def adjuster_page(platform_head='', platform_scripts=''):
+    template = read(APP / 'adjuster.html')
+    page = template.replace('__PLATFORM_HEAD__', platform_head).replace('__PLATFORM_SCRIPTS__', platform_scripts)
+    page = page.replace('__SPECIALTY_CSS__', read(APP / 'specialty.css')).replace('__SPECIALTY_JS__', read(APP / 'specialty.js'))
+    return page.replace('__ADJUSTER_BANK__', json_script(adjuster_bank))
 
 def practice_page(quiz_bank, key, title):
     assert len(quiz_bank) == 50 and len({q['id'] for q in quiz_bank}) == 50
@@ -73,7 +96,7 @@ if config['url']:
         assert json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))['role'] == 'anon', 'Never publish a service_role/secret key'
 sdk = ROOT / 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'
 if not sdk.is_file(): raise SystemExit('Run npm ci --ignore-scripts first.')
-sources = [practice, finance, risk, past, json_script(config), *[read(p) for p in sorted(APP.glob('*')) if p.is_file()], read(Path(__file__))]
+sources = [practice, finance, risk, past, json_script(adjuster_bank), json_script(config), *[read(p) for p in sorted(APP.glob('*')) if p.is_file()], read(Path(__file__))]
 build = hashlib.sha256(''.join(sources).encode()).hexdigest()[:12]
 
 def png(size):
@@ -134,16 +157,20 @@ for kind in ['web', 'portable']:
     portable_url = 'https://github.com/godsans26/broker-study/releases/latest/download/broker-study-portable.zip'
     home = home.replace('__PLATFORM_HEAD__', head('./')).replace('__PLATFORM_SCRIPTS__', scripts('./')).replace('__PORTABLE_URL__', portable_url)
     put(target / 'index.html', home)
+    # Adjuster answers remain local. Keep broker adapters and account code out.
+    room_scripts = f'<script>window.STUDY_BUILD={json_script(build)}</script><script src="./platform.js"></script>'
+    put(target / 'adjuster.html', adjuster_page(head('./'), room_scripts))
     put(target / 'setup.html', read(APP / 'setup.html'))
     put(target / '.nojekyll', '')
     put(target / 'version.json', json_script(dict(version=build)))
-    precache = ['index.html','practice.html','finance.html','risk.html','past/index.html','setup.html','platform.css','platform.js','sync-core.js','sync-client.js','adapter.js','manifest.webmanifest','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','vendor/supabase.js']
+    precache = ['index.html','adjuster.html','practice.html','finance.html','risk.html','past/index.html','setup.html','platform.css','platform.js','sync-core.js','sync-client.js','adapter.js','manifest.webmanifest','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','vendor/supabase.js']
     worker = read(APP / 'sw-template.js').replace('__VERSION__', build).replace('__PRECACHE__', json_script(precache))
     put(target / 'sw.js', worker)
-    put(target / '사용법.txt', '손해보험중개사 학습실\n\n압축을 먼저 풀고 index.html을 더블클릭하세요. Windows와 macOS에서 설치 없이 실행됩니다.\n폴더 안 파일들은 함께 보관하세요. 기존 JSON 진행 기록은 각 문제집에서 불러올 수 있습니다.\n아이폰 앱 설치와 자동 업데이트: https://godsans26.github.io/broker-study/\n동기화 서버가 연결되어야 계정 간 기록 공유가 작동합니다. setup.html을 참고하세요.\n공개 배포본에는 원문 PDF가 포함되지 않습니다. 문제와 해설은 HTML 안에 포함됩니다.\n')
+    put(target / '사용법.txt', '손해보험중개사 · 손해사정사 학습실\n\n압축을 먼저 풀고 index.html을 더블클릭하세요. 상단의 손해사정사를 누르거나 adjuster.html을 직접 열면 특종 OX 258문항과 약술형 147문항을 풀 수 있습니다.\n손사 답안과 복습 표시는 현재 브라우저에만 저장됩니다.\nWindows와 macOS에서 설치 없이 실행됩니다.\n폴더 안 파일들은 함께 보관하세요. 중개사 JSON 진행 기록은 해당 중개사 문제집에서 불러올 수 있습니다.\n아이폰 앱 설치와 자동 업데이트: https://godsans26.github.io/broker-study/\n중개사 학습 기록은 동기화 서버가 연결되어야 계정 간 공유가 가능합니다. setup.html을 참고하세요.\n공개 배포본에는 원문 PDF가 포함되지 않습니다. 문제와 해설은 HTML 안에 포함됩니다.\n')
 
 RELEASES.mkdir(exist_ok=True)
+put(RELEASES / '손해사정사_학습실.html', adjuster_page())
 with zipfile.ZipFile(RELEASES / 'broker-study-portable.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for file in sorted((OUT / 'portable').rglob('*')):
         if file.is_file(): archive.write(file, Path('broker-study') / file.relative_to(OUT / 'portable'))
-print(json.dumps({'build':build,'practice':len(practice_bank),'finance':len(finance_bank),'risk':len(risk_bank),'past':len(bank['questions']),'web':'dist/web','portable':'releases/broker-study-portable.zip','cloudConfigured':bool(config['url'])}, ensure_ascii=False))
+print(json.dumps({'build':build,'practice':len(practice_bank),'finance':len(finance_bank),'risk':len(risk_bank),'past':len(bank['questions']),'adjuster':len(adjuster_bank['questions']),'web':'dist/web','portable':'releases/broker-study-portable.zip','cloudConfigured':bool(config['url'])}, ensure_ascii=False))

@@ -24,3 +24,26 @@
 #study-menu button{font:inherit;border:1px solid #b9cdb8;border-radius:9px;padding:9px 14px;color:#295940;background:white;cursor:pointer}
 #study-menu [hidden]{display:none!important}
 #study-menu input,#study-menu select{font-size:16px}
+
+/* The two exam rooms share navigation. The compact quiz toolbar stays unchanged. */
+.study-bar.room-bar {
+  display:grid; grid-template-columns:1fr auto 1fr; gap:12px; padding:0 max(24px, (100% - 932px)/2);
+  background:white; border-bottom:1px solid #dfe6de;
+}
+.room-bar .study-home-link {display:flex; align-items:center; gap:10px; font-size:18px; letter-spacing:-.6px; justify-self:start}
+.room-bar .exam-switch {display:flex; gap:30px}
+.room-bar .exam-switch a {
+  display:flex; align-items:center; min-height:72px; padding:3px 4px 0; font-size:16px; color:#66766d;
+  border-bottom:3px solid transparent; letter-spacing:-.4px;
+}
+.room-bar .exam-switch a:hover {color:#295940}
+.room-bar .exam-switch [aria-current] {color:#24583f; border-color:#295940}
+.room-bar #study-menu-toggle {justify-self:end; border:none; background:none; font-size:22px; padding:0}
+.room-bar #study-menu-toggle:is(:hover,[aria-expanded=true]) {background:#edf3e9}
+@media(max-width:650px) {
+  .study-bar.room-bar {padding:0 max(12px,env(safe-area-inset-left)); gap:6px}
+  .room-bar .study-home-link span {display:none}
+  .room-bar .study-home-link svg {width:30px;height:30px}
+  .room-bar .exam-switch {gap:clamp(10px,4vw,24px)}
+  .room-bar .exam-switch a {font-size:14px;min-height:60px;padding-inline:1px;white-space:nowrap}
+}

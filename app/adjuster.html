@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko" data-study="adjuster" data-app-root="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>손해사정사 학습실</title>
+__PLATFORM_HEAD__
+<style>
+* {box-sizing:border-box}
+body {margin:0; background:#f5f6f2}
+.adjuster {
+  --ink:#203c30; --green:#295940; --muted:#61736a; --line:#dce4db;
+  width:min(100%,980px); margin:0 auto; padding:48px 24px 68px; color:var(--ink);
+  font:15px/1.55 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  letter-spacing:-.02em; word-break:keep-all; overflow-wrap:anywhere;
+}
+.adjuster h1,.adjuster h2,.adjuster p {margin:0}
+.adjuster h1 {font-size:clamp(27px,4.3vw,38px); line-height:1.3; letter-spacing:-.045em}
+.adjuster button {
+  display:flex; gap:9px; align-items:center; justify-content:center; min-height:44px;
+  font:inherit; font-weight:600; letter-spacing:inherit; color:var(--muted); cursor:pointer;
+  border:none; background:transparent; padding:0; -webkit-tap-highlight-color:transparent;
+}
+.adjuster button:focus-visible,.adjuster summary:focus-visible {outline:3px solid #3778aa; outline-offset:3px}
+#tracks {display:flex; gap:8px; margin:22px 0 32px}
+#tracks button {border:1px solid #d8e1d6; background:white; padding:0 22px; border-radius:24px}
+#tracks button:hover {border-color:#608d73; color:var(--green)}
+#tracks [aria-pressed=true], #tracks [aria-pressed=true]:hover {background:var(--green); border-color:var(--green); color:white}
+.catalogue {display:grid; grid-template-columns:275px minmax(0,1fr); gap:24px; align-items:start}
+.subjects-heading {display:flex; gap:8px; align-items:baseline; margin:4px 0 14px}
+.subjects-heading h2 {font-size:18px; letter-spacing:-.04em}
+#subject-count {font-size:14px; color:var(--muted)}
+#subjects {display:grid; gap:10px}
+#subjects button {
+  border:1px solid var(--line); border-radius:14px; padding:15px 14px; gap:12px;
+  background:white; color:#374b41; text-align:left; justify-content:flex-start; line-height:1.4;
+}
+#subjects button:hover {border-color:#8ba88e}
+#subjects button[aria-pressed=true] {background:#e6efe4; border-color:#52805d; color:#204e35}
+#subjects button::after {
+  content:""; height:7px; width:7px; border:solid #8ca095; border-width:1.6px 1.6px 0 0;
+  transform:rotate(45deg); flex:none; margin:0 4px 0 auto;
+}
+#subjects button[aria-pressed=true]::after {border-color:currentColor}
+.subject-icon {
+  flex:none; width:38px; height:38px; padding:8px; background:#eff2eb; border-radius:10px;
+  color:#49614b; stroke:currentColor; fill:none; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round;
+}
+#subjects button:nth-child(2) .subject-icon {color:#456784; background:#e9f1f6}
+#subjects button:nth-child(3) .subject-icon {color:#925d2c; background:#faf0e1}
+#subjects button[aria-pressed=true] .subject-icon {color:white; background:var(--green)}
+.subject-panel {background:white; border-radius:20px; border:1px solid var(--line); padding:30px 32px 12px; box-shadow:0 5px 22px #203c3005}
+#subject-title {font-size:25px; letter-spacing:-.04em; line-height:1.4}
+#subject-scope {font-size:14px; margin-top:6px; color:var(--muted)}
+#kinds {display:flex; gap:24px; border-bottom:1px solid var(--line); margin-top:19px}
+#kinds button {padding:10px 2px 12px; margin-bottom:-1px; border-bottom:3px solid transparent; gap:7px}
+#kinds button:hover {color:var(--green)}
+#kinds [aria-pressed=true] {border-color:var(--green); color:var(--green)}
+#kinds span {min-width:23px; font-size:13px; border-radius:10px; background:#f0f2ef; color:#626f66; padding:0 6px}
+#kinds [aria-pressed=true] span {color:var(--green); background:#e5efe2}
+.empty {text-align:center; padding:48px 0 54px}
+.empty svg {display:block; margin:0 auto 19px; width:136px; max-width:100%; height:auto}
+#empty-message {color:#52675a; font-weight:600; font-size:16px}
+#questions details {padding:16px 0; border-bottom:1px solid var(--line)}
+#questions details:last-child {border-bottom:0}
+#questions summary {font-weight:600; cursor:pointer; color:var(--green)}
+#questions p {margin:14px 0; white-space:pre-wrap}
+#questions details details {padding:14px; border-radius:10px; background:#f2f6f0}
+@media(max-width:800px) {
+  .adjuster {padding-top:32px}
+  .catalogue {grid-template-columns:1fr; gap:22px}
+  .subjects-heading {margin:0 0 10px}
+  .subjects-heading h2 {font-size:16px}
+  #subjects {grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); gap:8px}
+  #subjects button {gap:8px; padding:10px; font-size:14px}
+  #subjects button::after {display:none}
+  .subject-icon {width:32px;height:32px; padding:6px}
+  #tracks {margin:16px 0 24px}
+  .subject-panel {padding:24px 24px 10px}
+  .empty {padding:34px 0 44px}
+}
+@media(max-width:600px) {
+  .adjuster {padding:26px 16px 40px}
+  #tracks {gap:5px}
+  #tracks button {padding:0; flex:1; font-size:14px}
+  #subjects {display:flex; flex-direction:column; gap:6px}
+  #subjects button {padding:7px 12px; gap:10px; border-radius:11px}
+  #subjects button::after {display:block}
+  .subject-panel {border-radius:16px; padding:20px 18px 8px}
+  #subject-title {font-size:21px}
+  #subject-scope {font-size:13px}
+  #kinds {gap:18px; margin-top:12px}
+  #kinds button {font-size:14px; padding:8px 2px}
+  .empty {padding:24px 0 32px}
+  .empty svg {width:96px; margin-bottom:12px}
+  #empty-message {font-size:14px}
+}
+__SPECIALTY_CSS__
+</style>
+</head>
+<body>
+<!-- Shared line icons for subjects. -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <g id="calculator"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8v3H8zM8 13h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1m3.9-4v4"/></g>
+    <g id="ship"><path d="M12 2v3m-6 7V5h12v7M3 13l9-4 9 4-2 5m-14 0-2-5m9-4v7M2 20q2 2 5 0 2 2 5 0 3 2 5 0 3 2 5 0"/></g>
+    <g id="building"><path d="M2 21h20M5 21V4l10-2v19m0-12h5v12M9 7h2m-2 4h2m-2 4h2"/></g>
+    <g id="law"><path d="M12 3v18M7 21h10M4 6l16-2M6 6l-4 9h8L6 6zm12-1 4 9h-8l4-9zM2 15q4 5 8 0m4-1q4 5 8 0"/></g>
+    <g id="contract"><path d="M4 3h10l5 5v13H4zM14 3v5h5M8 12h7m-7 4h5"/></g>
+    <g id="book"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></g>
+    <g id="car"><path d="M3 10l3-6h12l3 6v9H3zM3 10h18M6 14h2m8 0h2M6 19v2m12-2v2"/></g>
+    <g id="wrench"><path d="M21 6l-5 5-3-3 5-5a6 6 0 0 0-8 8l-7 7a2.2 2.2 0 0 0 3 3l7-7a6 6 0 0 0 8-8z"/></g>
+    <g id="medical"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M9 5V2h6v3m-3 4v8m-4-4h8"/></g>
+    <g id="shield"><path d="M12 2l8 3v7q-1 7-8 10-7-3-8-10V5l8-3zm-4 10 3 3 5-6"/></g>
+  </defs>
+</svg>
+<main class="adjuster">
+  <h1>손해사정사 학습실</h1>
+  <noscript>과목을 선택하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+  <div id="tracks" role="group" aria-label="시험 구분"></div>
+  <div class="catalogue">
+    <section aria-labelledby="subject-heading">
+      <div class="subjects-heading">
+        <h2 id="subject-heading">과목 선택</h2>
+        <span id="subject-count"></span>
+      </div>
+      <div id="subjects" role="group" aria-label="과목"></div>
+      <div id="study-record" hidden>
+        <h2>특종 학습 기록</h2>
+        <div class="meter-label"><span>OX 개념 확인</span><strong id="ox-count"></strong></div>
+        <progress id="ox-progress" aria-label="OX 풀이 진도"></progress>
+        <div id="ox-score"></div>
+        <div class="meter-label"><span>약술형 답안</span><strong id="written-count"></strong></div>
+        <progress id="written-progress" aria-label="약술형 풀이 진도"></progress>
+        <p id="storage-note">답안과 복습 표시는 이 브라우저에 저장됩니다.</p>
+      </div>
+    </section>
+    <section class="subject-panel" aria-labelledby="subject-title">
+      <div aria-live="polite" aria-atomic="true">
+        <h2 id="subject-title"></h2>
+        <p id="subject-scope"></p>
+      </div>
+      <div id="kinds" role="group" aria-label="문제 유형"></div>
+      <div id="specialty" hidden>
+        <span id="compact-progress"></span>
+        <div class="filters">
+          <select id="topic" aria-label="주제"></select>
+          <select id="category" aria-label="출제 구분" hidden></select>
+          <select id="status" aria-label="학습 상태"></select>
+        </div>
+        <p id="save-warning" role="status" hidden>브라우저 저장소를 사용할 수 없어 이 화면을 닫으면 기록이 사라질 수 있습니다.</p>
+        <div id="no-match" hidden>
+          <p role="status">조건에 맞는 문제가 없습니다.</p>
+          <button type="button" id="reset-filters">전체 문제 보기</button>
+        </div>
+        <article id="exercise" aria-labelledby="question-id">
+          <div class="question-meta">
+            <span id="question-id"></span><span id="question-info"></span>
+            <button type="button" id="flag" aria-pressed="false">
+              <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 16V3q0-2 2-2h8q2 0 2 2v13l-6-4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>복습
+            </button>
+          </div>
+          <div id="stem" tabindex="-1" aria-live="polite"></div>
+          <div id="choices" role="group" aria-label="정답 선택">
+            <button id="choice-o" type="button" aria-label="O 맞다">O</button>
+            <button id="choice-x" type="button" aria-label="X 틀리다">X</button>
+          </div>
+          <div id="writing" hidden>
+            <label for="draft">내 답안</label>
+            <textarea id="draft" rows="6" placeholder="핵심 내용을 정리해 보세요."></textarea>
+            <div class="submit-row">
+              <label><input type="checkbox" id="on-paper"> 종이에 작성했어요</label>
+              <button id="submit-answer" type="button" class="solid" disabled>모범답안 보기</button>
+            </div>
+          </div>
+          <div id="feedback" hidden>
+            <div class="verdict-line">
+              <strong id="verdict" role="status"></strong>
+              <button id="retry" type="button"></button>
+            </div>
+            <div id="review-written" hidden>
+              <div id="model-answer"></div>
+              <div class="checklist">
+                <h3>채점 키워드 <span id="keyword-count" aria-live="polite"></span></h3>
+                <p>내 답안에 포함한 내용을 체크하세요.</p>
+                <div id="keywords"></div>
+              </div>
+            </div>
+            <h3>해설</h3>
+            <div id="explanation"></div>
+            <p id="reference"></p>
+            <p id="frequency" hidden></p>
+          </div>
+          <div class="pager">
+            <button type="button" id="prev">‹ 이전</button>
+            <div class="jump-to">
+              <span id="position" aria-hidden="true"></span>
+              <select id="jump" aria-label="문제 바로가기"></select>
+            </div>
+            <button type="button" id="next" class="solid">다음 ›</button>
+          </div>
+        </article>
+      </div>
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 150 106" aria-hidden="true">
+          <ellipse cx="75" cy="96" rx="59" ry="5" fill="#eaf0e8"/>
+          <g stroke="#52735d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 83 17 37q-1-6 6-6h26q4 0 6 3l6 7h53q5 0 5 5l-2 40q0 6-6 6H33q-7 0-9-9" fill="#8fb69a"/>
+            <g transform="rotate(-8 72 56)">
+              <rect x="37" y="14" width="60" height="69" rx="4" fill="#fff9e6"/>
+              <path d="M48 26h26m-26 8h33" stroke="#c5b784"/>
+            </g>
+            <g transform="rotate(8 81 42)">
+              <rect x="51" y="9" width="60" height="70" rx="4" fill="#fff"/>
+              <path d="M64 22h18m-18 9h34m-34 8h28" stroke="#a1b9a7" stroke-width="2.5"/>
+              <path d="M92 9v14l4-3 4 3V9" fill="#ecc276" stroke="#b28b48" stroke-width="1.4"/>
+            </g>
+            <path d="M24 87 33 54q1-6 8-6h83q7 0 5 7l-9 32q-1 6-8 6H31q-8 0-7-6Z" fill="#dceadb"/>
+            <path d="M36 57h88" stroke="#f8fcf6" stroke-width="2"/>
+            <rect x="63" y="65" width="27" height="10" rx="3" fill="#fff" stroke="#80a38a"/>
+            <path d="M14 13v10m-5-5h10m106 8v10m-5-5h10m7 31v6m-3-3h6" stroke="#86a48a"/>
+            <circle cx="129" cy="12" r="2" stroke="none" fill="#d7a751"/>
+          </g>
+        </svg>
+        <p id="empty-message" role="status"></p>
+      </div>
+      <div id="questions"></div>
+    </section>
+  </div>
+</main>
+<script id="adjuster-bank" type="application/json">__ADJUSTER_BANK__</script>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const bank = JSON.parse(byId('adjuster-bank').textContent);
+  const standardKinds = [{id:'past', label:'기출문제'}, {id:'practice', label:'예상문제'}];
+  const specialKinds = [{id:'ox', label:'OX 개념 확인'}, {id:'written', label:'약술형'}];
+  const defaultSubject = 'property-insurance';
+  const firstSubject = track => track.subjects.find(s => s.id === defaultSubject) || track.subjects[0];
+  const initialTrack = bank.tracks.find(t => t.subjects.some(s => s.id === defaultSubject));
+  let track, subject, kind;
+
+  function textElement(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  }
+
+  __SPECIALTY_JS__
+
+  function select(item, type) {
+    location.hash = item.id + '/' + type.id;
+    render();
+  }
+
+  function buttons(group, items, choose) {
+    byId(group).replaceChildren(...items.map(item => {
+      const button = textElement('button', item.label || item.name);
+      button.type = 'button';
+      button.dataset.id = item.id;
+      if (item.icon) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class','subject-icon');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('aria-hidden','true');
+        const use = document.createElementNS(svg.namespaceURI,'use');
+        use.setAttribute('href','#' + item.icon);
+        svg.append(use);
+        button.prepend(svg);
+      }
+      if (group === 'kinds') button.append(textElement('span', '0'));
+      button.onclick = () => choose(item);
+      return button;
+    }));
+  }
+
+  function mark(group, selected) {
+    for (const button of byId(group).children) {
+      button.setAttribute('aria-pressed', String(button.dataset.id === selected.id));
+    }
+  }
+
+  function questionRow(question) {
+    const row = document.createElement('details');
+    row.append(textElement('summary', question.title), textElement('p', question.stem));
+    const answer = document.createElement('details');
+    answer.append(textElement('summary', '답안 보기'), textElement('p', question.answer));
+    if (question.explanation) answer.append(textElement('p', question.explanation));
+    row.append(answer);
+    return row;
+  }
+
+  function render() {
+    const [subjectId, kindId] = location.hash.slice(1).split('/');
+    const nextTrack = bank.tracks.find(t => t.subjects.some(s => s.id === subjectId)) || initialTrack;
+    const nextSubject = nextTrack.subjects.find(s => s.id === subjectId) || firstSubject(nextTrack);
+    const isSpecial = nextSubject.id === 'property-insurance';
+    const kinds = isSpecial ? specialKinds : standardKinds;
+    const nextKind = kinds.find(k => k.id === kindId) || kinds[0];
+    if (subject === nextSubject && kind === nextKind) return;
+    if (track !== nextTrack) {
+      track = nextTrack;
+      buttons('subjects', track.subjects, item => select(item, kind));
+      byId('subject-count').textContent = track.subjects.length + '과목';
+      mark('tracks', track);
+    }
+    if (subject !== nextSubject) buttons('kinds', kinds, item => select(subject, item));
+    subject = nextSubject;
+    kind = nextKind;
+    mark('subjects', subject);
+    mark('kinds', kind);
+    byId('subject-title').textContent = subject.title || subject.name;
+    byId('subject-scope').textContent = isSpecial
+      ? '2차 재물 · 특종' + (kind.id === 'ox' ? ' · OX는 개념 확인용입니다.' : ' · 기출, 기출 변형, 예상문제')
+      : [track.label, track.format, subject.scope].filter(Boolean).join(' · ');
+    const questions = bank.questions.filter(q => q.subject === subject.id);
+    for (const button of byId('kinds').children) {
+      button.querySelector('span').textContent = questions.filter(q => q.kind === button.dataset.id).length;
+    }
+    const results = questions.filter(q => q.kind === kind.id);
+    byId('specialty').hidden = byId('study-record').hidden = !isSpecial;
+    byId('empty').hidden = results.length > 0 || isSpecial;
+    byId('questions').replaceChildren();
+    if (isSpecial) {
+      specialty.open(kind.id);
+      return;
+    }
+    byId('empty-message').textContent = '아직 등록된 ' + kind.label + '가 없습니다.';
+    byId('questions').replaceChildren(...results.map(questionRow));
+  }
+
+  buttons('tracks', bank.tracks, item => {
+    if (item !== track) select(firstSubject(item), kind);
+  });
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+__PLATFORM_SCRIPTS__
+</body>
+</html>

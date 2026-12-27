@@ -62,6 +62,56 @@ async function sync(page) {
     const before=await state(page);await page.reload();check(M.same(before,await state(page)),'reload preserves answer');
     const liabilityId=await page.evaluate(()=>StudyAdapter.id);
     await smoke.setOffline(true);await page.goto(base);
+    // Open the separate adjuster catalogue for the first time without a network.
+    await page.locator('.exam-switch a[href="adjuster.html"]').click();
+    check((await page.locator('h1').innerText()).trim()==='손해사정사 학습실','adjuster opens offline');
+    check((await page.locator('#subject-title').textContent()).includes('책임·화재·기술보험'),'specialty insurance selected initially');
+    const bank = JSON.parse(fs.readFileSync('data/adjuster.json','utf8'));
+    const specialty = JSON.parse(fs.readFileSync('data/specialty.json','utf8'));
+    bank.questions.push(...specialty);
+    check(await page.evaluate(()=>!window.StudyAdapter && !window.StudySync),'independent adjuster catalogue');
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(document.getElementById('adjuster-bank').textContent)),bank);
+    const ox=specialty.filter(q=>q.kind==='ox'), written=specialty.filter(q=>q.kind==='written');
+    check(ox.length===258 && written.length===147 && new Set(specialty.map(q=>q.id)).size===405,'405 distinct specialty questions');
+    const oxTab=page.locator('#kinds button[data-id="ox"]'), writtenTab=page.locator('#kinds button[data-id="written"]');
+    check((await oxTab.textContent()).includes('258') && (await writtenTab.textContent()).includes('147'),'specialty tab counts');
+    const stem=page.locator('#stem'), feedback=page.locator('#feedback');
+    check((await stem.textContent()).includes(ox[0].stem) && await feedback.isHidden(),'OX starts without revealing the answer');
+    await page.locator('#choice-o').click();
+    check(await feedback.isVisible() && (await page.locator('#explanation').innerText()).includes(ox[0].explanation),'OX explanation after choosing');
+    check((await page.locator('#reference').innerText()).includes(ox[0].reference),'OX reference after choosing');
+    await page.locator('#next').click();
+    check((await stem.textContent()).includes(ox[1].stem) && await feedback.isHidden(),'next OX question hides feedback');
+    await writtenTab.click();
+    const submitAnswer=page.locator('#submit-answer'), keywords=page.locator('#keywords input[type="checkbox"]');
+    check(await feedback.isHidden() && await submitAnswer.isDisabled(),'no model answer before writing');
+    await page.locator('#draft').fill('동일한 피보험이익 및 동일한 사고');
+    await submitAnswer.click();
+    check(await feedback.isVisible() && await page.locator('#model-answer').isVisible() && await page.locator('#explanation').isVisible(),'written model answer and explanation after submission');
+    check(await keywords.count()===written[0].keywords.length,'self-assessment checklist');
+    await keywords.first().check();
+    await page.reload();
+    check(await keywords.first().isChecked(),'self-assessment survives offline reload');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile written feedback fits');
+    const tracks=page.locator('#tracks button'), subjects=page.locator('#subjects button');
+    check(await tracks.count()===4,'four adjuster exam tracks');
+    for (const [i,count] of [3,3,2,4].entries()) {
+      await tracks.nth(i).click();
+      check(await subjects.count()===count,'adjuster subject count for track '+i);
+      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile adjuster track fits '+i);
+    }
+    await subjects.last().click();
+    check(await subjects.last().getAttribute('aria-pressed')==='true','adjuster subject selection');
+    for (const [i,label] of ['기출문제','예상문제'].entries()) {
+      await page.locator('#kinds button').nth(i).click();
+      const kind=['past','practice'][i], subject=await subjects.last().getAttribute('data-id');
+      const count=bank.questions.filter(q=>q.subject===subject && q.kind===kind).length;
+      check(await page.locator('#questions > details').count()===count,'adjuster question count for '+label);
+      check(await page.locator('#empty').isVisible()===(count===0),'adjuster empty state for '+label);
+      if (!count) check((await page.locator('#empty-message').innerText()).includes(label),'adjuster message for '+label);
+    }
+    await page.locator('.exam-switch a[href="index.html"]').click();
+    check(M.same(before,await state(page)),'adjuster leaves broker progress unchanged');
     await page.locator('a[href="finance.html"]').click();
     check(await page.evaluate(()=>questions.length===50 && new Set(questions.map(q=>q.id)).size===50),'50 unique finance questions available offline');
     check(await page.evaluate(()=>Object.keys(state.answers).length===0),'finance starts independently');
@@ -170,7 +220,11 @@ async function sync(page) {
     await login(pa,'other@example.com');check(Object.keys((await state(pa)).answers).length===0,'other account isolated');
     await a.close();await b.close();
     const portable=await browser.newContext(), pp=await portable.newPage();pp.on('pageerror',e=>errors.push(e.message));
-    await pp.goto(require('node:url').pathToFileURL(path.resolve('dist/portable/index.html')).href);await pp.locator('a[href="past/index.html"]').click();await pp.locator('.option').nth(0).click();
+    await pp.goto(require('node:url').pathToFileURL(path.resolve('dist/portable/index.html')).href);
+    await pp.locator('.exam-switch a[href="adjuster.html"]').click();
+    check(await pp.locator('#subject-title').isVisible(),'portable adjuster loads without server');
+    await pp.locator('.exam-switch a[href="index.html"]').click();
+    await pp.locator('a[href="past/index.html"]').click();await pp.locator('.option').nth(0).click();
     check(await pp.locator('#feedback').isVisible(),'portable file:// grades without server');await portable.close();
     check(errors.length===0,'no runtime errors: '+errors.join('; '));
   } finally {await browser.close();server.kill();}
