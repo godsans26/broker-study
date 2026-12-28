@@ -48,6 +48,11 @@ for name, subject, prefix in [('specialty','property-insurance',''), ('marine','
             assert q['answer'] in ('O','X')
         else:
             assert q['keywords'] and q['category'] in ('기출','기출 변형','예상') and q['group'] and q['points']
+    if name == 'marine':
+        errata = json.loads(read(ROOT / 'data/marine-errata.json'))
+        by_id = {q['id']: q for q in questions}
+        for qid, fields in errata.items():
+            assert all(by_id[qid].get(k) == v for k, v in fields.items()), f'Marine erratum not applied: {qid}'
     adjuster_bank['questions'].extend(questions)
 
 def adjuster_page(platform_head='', platform_scripts=''):

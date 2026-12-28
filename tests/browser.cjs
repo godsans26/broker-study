@@ -98,6 +98,10 @@ async function sync(page) {
     const marineOx=marine.filter(q=>q.kind==='ox'), marineWritten=marine.filter(q=>q.kind==='written');
     check(marineOx.length===254 && marineWritten.length===128 && new Set(bank.questions.map(q=>q.id)).size===bank.questions.length,'382 marine questions with distinct IDs across subjects');
     const selectMarine=page.locator('#subjects button[data-id="marine"]'), selectSpecialty=page.locator('#subjects button[data-id="property-insurance"]');
+    // Simulate existing progress created before the marine erratum.
+    const legacyKey = 'adjuster:marine:v1:HS-WR-F-01';
+    const legacyRecord = {choice:'',draft:'기존 작성 답안',paper:true,submitted:true,checked:[0,6,7],flag:true};
+    await page.evaluate(([key,record])=>localStorage.setItem(key,JSON.stringify(record)),[legacyKey,legacyRecord]);
     await selectMarine.click();
     check((await oxTab.textContent()).includes('254') && (await writtenTab.textContent()).includes('128'),'marine tab counts');
     check(await page.locator('#topic option').count()===11,'all topics plus ten marine topics');
@@ -113,6 +117,16 @@ async function sync(page) {
     await page.locator('#jump').selectOption('HS-WR-E-02');
     check(await page.locator('#stem th').count()===2 && await page.locator('#stem td').count()===2,'marine collision table retains both ships');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile marine table fits');
+    await page.locator('#jump').selectOption('HS-WR-F-01');
+    check(await feedback.isVisible() && await page.locator('#draft').inputValue()===legacyRecord.draft && await page.locator('#on-paper').isChecked(),'erratum preserves submitted draft and paper answer');
+    check(await page.locator('#flag').getAttribute('aria-pressed')==='true','erratum preserves flag');
+    check(await keywords.nth(0).isChecked() && await keywords.nth(6).isChecked() && !(await keywords.nth(7).isChecked()),'only corrected criterion requires recheck');
+    const erratumText=await page.locator('#model-answer').innerText();
+    check(erratumText.includes('무조건 보험금에 가산하지 않는다') && !(await page.locator('#explanation').innerText()).includes('(3)은 2점'),'corrected PA explanation');
+    await keywords.nth(7).check();
+    await page.reload();
+    check(await page.locator('#question-id').textContent()==='HS-WR-F-01' && await keywords.nth(7).isChecked(),'new criterion remains checked after reload');
+    check((await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),legacyKey)).keywordRevision===1,'erratum migration recorded');
     await oxTab.click();
     check(await page.locator('#question-id').textContent()==='HS-OX-A-01' && await feedback.isHidden(),'marine OX starts independently');
     await page.locator('#choice-x').click();

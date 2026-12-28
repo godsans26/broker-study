@@ -23,7 +23,7 @@
 
 빌드 후 전체 앱은 `dist/portable/index.html`에서, 손사 전용 화면만 따로 보려면 `releases/손해사정사_학습실.html`에서 열 수 있습니다. 두 파일 모두 서버 없이 실행됩니다.
 
-특종 원본은 `python3 tools/import-specialty.py 약술형파일.md OX파일.md`로, 해상보험은 `python3 tools/import-specialty.py --marine 약술형파일.md OX파일.md`로 변환합니다. 이 도구는 문항 수와 원문 일치 여부를 확인한 뒤 각각 `data/specialty.json`과 `data/marine.json`을 생성합니다. 빌드에는 JSON만 필요합니다.
+특종 원본은 `python3 tools/import-specialty.py 약술형파일.md OX파일.md`로, 해상보험은 `python3 tools/import-specialty.py --marine 약술형파일.md OX파일.md`로 변환합니다. 이 도구는 문항 수와 원문 일치 여부를 확인한 뒤 각각 `data/specialty.json`과 `data/marine.json`을 생성합니다. 빌드에는 JSON만 필요합니다. 해상 문항의 확인된 정오표는 `data/marine-errata.json`에 보관하고, 원본 Markdown의 왕복 검증 이후 적용해 재가져오기 시에도 유지합니다. 고친 채점 기준만 다시 확인하며 기존 답안·진도·복습 표시를 보존합니다.
 
 나머지 과목에는 `data/adjuster.json`의 `questions` 배열에 아래 필드로 항목을 넣고 다시 빌드합니다. 선택한 과목과 유형은 주소에 남으므로 특정 과목을 바로 열 수 있습니다.
 

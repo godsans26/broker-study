@@ -94,6 +94,17 @@ def main():
     keywords = sum(len(q['keywords']) for q in written)
     require(keywords == spec['keywords'], 'Unexpected number of self-check keywords')
     bank = ox + written
+    # Keep source round-trip verification above; apply reviewed errata only after import.
+    if args.marine:
+        errata = json.loads((DATA / 'marine-errata.json').read_text(encoding='utf-8'))
+        by_id = {q['id']: q for q in bank}
+        allowed = {'answer', 'keywords', 'explanation', 'keywordRevision', 'recheckKeywordIndices'}
+        for qid, fields in errata.items():
+            require(qid in by_id and set(fields) <= allowed, f'Invalid marine erratum: {qid}')
+            q = by_id[qid]
+            require(q['kind'] != 'ox' or fields.get('answer', q['answer']) == q['answer'], f'OX key changed: {qid}')
+            require('keywords' not in fields or len(fields['keywords']) == len(q['keywords']), f'Keyword count changed: {qid}')
+            q.update(fields)
     (DATA / spec['file']).write_text(json.dumps(bank, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(ox)} OX, {len(written)} written, {keywords} keywords. Markdown round trip verified.')
 

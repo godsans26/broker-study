@@ -28,12 +28,19 @@ const practiceRoom = (() => {
   function record(q) {
     if (!records.has(q.id)) {
       const data = read(q.id);
-      records.set(q.id, {
+      const checked = Array.isArray(data?.checked) ? data.checked : [];
+      const revisionChanged = q.keywordRevision !== undefined && data?.keywordRevision !== q.keywordRevision;
+      const value = {
         choice: ['O','X'].includes(data?.choice) ? data.choice : '',
         draft: typeof data?.draft === 'string' ? data.draft : '',
         paper: data?.paper === true, submitted: data?.submitted === true,
-        checked: Array.isArray(data?.checked) ? data.checked : [], flag: data?.flag === true
-      });
+        checked: revisionChanged ? checked.filter(i => !(q.recheckKeywordIndices || []).includes(i)) : checked,
+        flag: data?.flag === true
+      };
+      // Only edited criteria require rechecking; drafts, submissions, flags and all other checks remain.
+      if (q.keywordRevision !== undefined) value.keywordRevision = q.keywordRevision;
+      records.set(q.id, value);
+      if (data && revisionChanged) write(q.id, value);
     }
     return records.get(q.id);
   }
