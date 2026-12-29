@@ -144,6 +144,25 @@ __SPECIALTY_CSS__
       <div id="kinds" role="group" aria-label="문제 유형"></div>
       <div id="specialty" hidden>
         <span id="compact-progress"></span>
+        <details id="record-backup">
+          <summary>학습 기록 백업 · 복원</summary>
+          <p>특종·해상 답안, 체크, 복습 표시와 학습 위치를 JSON 파일로 저장합니다. 다른 기기에서도 불러올 수 있습니다.</p>
+          <div class="backup-actions">
+            <button type="button" id="backup-export">기록 내보내기</button>
+            <button type="button" id="backup-import">백업 불러오기</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden>
+          </div>
+          <p id="single-tab-note" hidden>이 환경에서는 학습실을 한 탭에서만 사용하세요.</p>
+          <p id="backup-status" role="status" aria-live="polite"></p>
+          <div id="backup-preview" hidden>
+            <p id="backup-counts"></p>
+            <div class="backup-actions">
+              <button type="button" id="backup-merge" class="solid">충돌 건너뛰고 복원</button>
+              <button type="button" id="backup-replace">충돌 기록 덮어쓰기</button>
+              <button type="button" id="backup-cancel">취소</button>
+            </div>
+          </div>
+        </details>
         <div class="filters">
           <select id="topic" aria-label="주제"></select>
           <select id="category" aria-label="출제 구분" hidden></select>

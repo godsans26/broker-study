@@ -107,3 +107,12 @@ progress::-moz-progress-bar {background:#407b5a}
   .submit-row {gap:4px}
   .submit-row button {flex:1 0 auto}
 }
+
+#record-backup {margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted)}
+#record-backup summary {cursor:pointer;font-weight:600;color:var(--green)}
+#record-backup[open] summary {margin-bottom:8px}
+#record-backup .backup-actions {display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+#specialty #record-backup button {min-height:40px;padding:0 10px;font-size:13px}
+#backup-preview {background:#f1f6ef;padding:10px;border-radius:8px;margin-top:8px}
+#backup-status:empty {display:none}
+#single-tab-note {color:#a44628}

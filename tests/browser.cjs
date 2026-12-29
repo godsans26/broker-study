@@ -42,6 +42,107 @@ async function sync(page) {
   await page.waitForFunction(()=>document.getElementById('study-account-open').textContent==='동기화 완료');
   await page.locator('#study-account-close').click();
 }
+
+async function adjusterBackup(browser,base) {
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});
+  const target=base+'adjuster.html#marine/written';
+  const a=await context.newPage(), b=await context.newPage();
+  for(const p of [a,b]) p.on('pageerror',e=>errors.push(e.message));
+  await a.goto(target); await b.goto(target);
+  const id=await a.locator('#question-id').textContent(), key='adjuster:marine:v1:'+id;
+  check(id===await b.locator('#question-id').textContent(),'two tabs open same marine question');
+  // Force the stale-draft case: B focuses before A saves; B changes only flag.
+  await b.locator('#draft').focus();
+  await a.locator('#draft').fill('가상 해상 답안');
+  await a.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.draft==='가상 해상 답안',key);
+  await b.locator('#flag').click();
+  await b.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.flag===true,key);
+  check(await b.evaluate(key=>JSON.parse(localStorage.getItem(key)).draft,key)==='가상 해상 답안','stale tab flag preserves Korean draft');
+  await b.reload();
+  check(await b.locator('#draft').inputValue()==='가상 해상 답안' && await b.locator('#flag').getAttribute('aria-pressed')==='true','both changes survive reload');
+  // Different fields written concurrently must both survive, including paper.
+  await Promise.all([a.locator('#draft').fill('새 해상 답안'), b.locator('#on-paper').check()]);
+  await a.waitForFunction(key=>{const r=JSON.parse(localStorage.getItem(key));return r.draft==='새 해상 답안'&&r.paper&&r.flag;},key);
+  check(true,'concurrent draft and paper change merge');
+  // Explicit same-field conflict: cancel keeps the saved version.
+  await a.reload(); await b.reload(); await b.locator('#draft').focus();
+  await a.locator('#draft').fill('탭 A 답안');
+  await a.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).draft==='탭 A 답안',key);
+  let dialogSeen=false;
+  b.once('dialog',async d=>{dialogSeen=true;await d.dismiss();});
+  await b.locator('#draft').fill('탭 B 충돌 답안');
+  await b.waitForFunction(()=>document.getElementById('draft').value==='탭 A 답안');
+  check(dialogSeen && await b.evaluate(key=>JSON.parse(localStorage.getItem(key)).draft,key)==='탭 A 답안','same-field conflict cancellation keeps saved text');
+  await b.close();
+  await a.locator('#submit-answer').click(); await a.locator('#feedback').waitFor({state:'visible'});
+  await a.locator('#keywords input').first().check();
+  await a.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).checked.includes(0),key);
+  await a.locator('#next').click();
+  const marinePosition=await a.locator('#question-id').textContent();
+  await a.goto(base+'adjuster.html#property-insurance/ox');
+  const oxId=await a.locator('#question-id').textContent(), oxKey='adjuster:specialty:v1:'+oxId;
+  await a.locator('#choice-x').click(); await a.locator('#feedback').waitFor({state:'visible'});
+  await a.locator('#flag').click();
+  await a.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).flag===true,oxKey);
+  await a.locator('#next').click();
+  const oxPosition=await a.locator('#question-id').textContent();
+  await a.locator('#record-backup summary').click();
+  const downloadPromise=a.waitForEvent('download');
+  await a.locator('#backup-export').click();
+  const download=await downloadPromise, backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+  check(backup.version===1 && backup.subjects.marine.records[id].draft==='탭 A 답안' &&
+    backup.subjects.marine.records[id].submitted && backup.subjects.marine.records[id].paper &&
+    backup.subjects.marine.records[id].flag && backup.subjects.marine.records[id].checked.includes(0) &&
+    backup.subjects['property-insurance'].records[oxId].choice==='X' &&
+    backup.subjects.marine.positions.written.id===marinePosition &&
+    backup.subjects['property-insurance'].positions.ox.id===oxPosition,'backup contains both independent records and positions');
+  const fresh=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const p=await fresh.newPage(); p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(target);
+  await p.locator('#record-backup summary').click();
+  const putFile=async value=>p.locator('#backup-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+  const original=await p.evaluate(()=>JSON.stringify(localStorage));
+  await putFile({...backup,version:999});
+  await p.waitForFunction(()=>document.getElementById('backup-status').textContent.includes('불러오기 실패'));
+  check(await p.evaluate(()=>JSON.stringify(localStorage))===original,'invalid backup imports no records');
+  const unknown=structuredClone(backup); unknown.subjects.marine.records['UNKNOWN']=unknown.subjects.marine.records[id];
+  await putFile(unknown);
+  await p.waitForFunction(()=>document.getElementById('backup-status').textContent.includes('알 수 없는 문항'));
+  check(await p.evaluate(()=>JSON.stringify(localStorage))===original,'unknown question rejected without writes');
+  await putFile(backup); await p.locator('#backup-preview').waitFor({state:'visible'});
+  check(await p.evaluate(()=>JSON.stringify(localStorage))===original,'preview does not write');
+  await p.locator('#backup-merge').click();
+  await p.waitForFunction(()=>document.getElementById('backup-status').textContent.startsWith('복원 완료'));
+  check(await p.locator('#question-id').textContent()===marinePosition,'marine position restored into fresh profile');
+  await p.locator('#jump').selectOption(id);
+  check(await p.locator('#draft').inputValue()==='탭 A 답안' && await p.locator('#on-paper').isChecked() &&
+    await p.locator('#feedback').isVisible() && await p.locator('#keywords input').first().isChecked(),'restored submitted draft, paper, checked criteria');
+  await p.goto(base+'adjuster.html#property-insurance/ox');
+  check(await p.locator('#question-id').textContent()===oxPosition,'specialty position restored');
+  await p.locator('#jump').selectOption(oxId);
+  check(await p.locator('#choice-x').getAttribute('aria-pressed')==='true','restored specialty OX');
+  // A locally modified answer must survive a default restore. Overwrite needs a
+  // second, explicit confirmation. Broker progress is never in the backup.
+  await p.locator('#retry').click(); await p.locator('#feedback').waitFor({state:'hidden'});
+  await p.locator('#choice-o').click(); await p.locator('#feedback').waitFor({state:'visible'});
+  await p.evaluate(()=>localStorage.setItem('broker-quiz-v1','synthetic-broker-record'));
+  if (!await p.locator('#record-backup').evaluate(e=>e.open)) await p.locator('#record-backup summary').click();
+  await putFile(backup); await p.locator('#backup-preview').waitFor({state:'visible'});
+  await p.locator('#backup-merge').click();
+  await p.waitForFunction(()=>document.getElementById('backup-status').textContent.startsWith('복원 완료'));
+  check(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).choice==='O'&&localStorage.getItem('broker-quiz-v1')==='synthetic-broker-record',oxKey),'safe restore skips conflicts and preserves broker data');
+  await putFile(backup); await p.locator('#backup-preview').waitFor({state:'visible'});
+  const dismissed=new Promise(resolve=>p.once('dialog',async d=>{await d.dismiss();resolve();}));
+  await p.locator('#backup-replace').click(); await dismissed;
+  await p.waitForFunction(()=>!document.getElementById('backup-replace').disabled);
+  check(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).choice==='O',oxKey),'cancelled overwrite preserves local answer');
+  const accepted=new Promise(resolve=>p.once('dialog',async d=>{await d.accept();resolve();}));
+  await p.locator('#backup-replace').click(); await accepted;
+  await p.waitForFunction(()=>document.getElementById('backup-status').textContent.startsWith('복원 완료'));
+  check(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).choice==='X',oxKey),'explicit overwrite restores backup answer');
+  check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'backup controls fit mobile');
+  await fresh.close(); await context.close();
+}
 (async()=>{
   await ready;
   const browser=await chromium.launch({headless:true});
@@ -79,6 +180,7 @@ async function sync(page) {
     const stem=page.locator('#stem'), feedback=page.locator('#feedback');
     check((await stem.textContent()).includes(ox[0].stem) && await feedback.isHidden(),'OX starts without revealing the answer');
     await page.locator('#choice-o').click();
+    await feedback.waitFor({state:'visible'});
     check(await feedback.isVisible() && (await page.locator('#explanation').innerText()).includes(ox[0].explanation),'OX explanation after choosing');
     check((await page.locator('#reference').innerText()).includes(ox[0].reference),'OX reference after choosing');
     await page.locator('#next').click();
@@ -88,9 +190,11 @@ async function sync(page) {
     check(await feedback.isHidden() && await submitAnswer.isDisabled(),'no model answer before writing');
     await page.locator('#draft').fill('동일한 피보험이익 및 동일한 사고');
     await submitAnswer.click();
+    await feedback.waitFor({state:'visible'});
     check(await feedback.isVisible() && await page.locator('#model-answer').isVisible() && await page.locator('#explanation').isVisible(),'written model answer and explanation after submission');
     check(await keywords.count()===written[0].keywords.length,'self-assessment checklist');
     await keywords.first().check();
+    await page.waitForFunction(()=>document.getElementById('keyword-count').textContent.startsWith('1 /'));
     await page.reload();
     check(await keywords.first().isChecked(),'self-assessment survives offline reload');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile written feedback fits');
@@ -113,6 +217,7 @@ async function sync(page) {
     check(await page.locator('#question-id').textContent()==='HS-WR-A-01' && await feedback.isHidden() && await submitAnswer.isDisabled(),'marine starts with blank written answer');
     await page.locator('#draft').fill('공동의 안전을 위한 피난항 입항비용');
     await submitAnswer.click();
+    await feedback.waitFor({state:'visible'});
     check(await page.locator('#model-answer').isVisible() && await keywords.count()===marineWritten[0].keywords.length && !await keywords.first().isChecked(),'marine has its own self-assessment');
     await page.locator('#jump').selectOption('HS-WR-E-02');
     check(await page.locator('#stem th').count()===2 && await page.locator('#stem td').count()===2,'marine collision table retains both ships');
@@ -124,12 +229,14 @@ async function sync(page) {
     const erratumText=await page.locator('#model-answer').innerText();
     check(erratumText.includes('무조건 보험금에 가산하지 않는다') && !(await page.locator('#explanation').innerText()).includes('(3)은 2점'),'corrected PA explanation');
     await keywords.nth(7).check();
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).checked.includes(7),legacyKey);
     await page.reload();
     check(await page.locator('#question-id').textContent()==='HS-WR-F-01' && await keywords.nth(7).isChecked(),'new criterion remains checked after reload');
     check((await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),legacyKey)).keywordRevision===1,'erratum migration recorded');
     await oxTab.click();
     check(await page.locator('#question-id').textContent()==='HS-OX-A-01' && await feedback.isHidden(),'marine OX starts independently');
     await page.locator('#choice-x').click();
+    await feedback.waitFor({state:'visible'});
     check((await page.locator('#verdict').textContent()).startsWith('정답입니다') && (await page.locator('#explanation').innerText()).includes(marineOx[0].explanation),'marine X answer and explanation');
     await selectSpecialty.click();
     check(await page.locator('#question-id').textContent()===ox[1].id && await feedback.isHidden(),'specialty OX position preserved');
@@ -261,17 +368,48 @@ async function sync(page) {
     check(Object.keys((await state(pa)).answers).length===0,'logout restores guest instead of leaking account');
     await login(pa,'other@example.com');check(Object.keys((await state(pa)).answers).length===0,'other account isolated');
     await a.close();await b.close();
+    await adjusterBackup(browser,base);
     const portable=await browser.newContext(), pp=await portable.newPage();pp.on('pageerror',e=>errors.push(e.message));
     await pp.goto(require('node:url').pathToFileURL(path.resolve('dist/portable/index.html')).href);
     await pp.locator('.exam-switch a[href="adjuster.html"]').click();
     check(await pp.locator('#subject-title').isVisible(),'portable adjuster loads without server');
+    await pp.locator('#record-backup summary').click();
+    check(await pp.locator('#backup-export').isVisible(),'portable adjuster backup available');
+    await pp.locator('#kinds button[data-id="written"]').click();
+    await pp.locator('#draft').fill('포터블 테스트 답안');
+    const portableKey='adjuster:specialty:v1:'+await pp.locator('#question-id').textContent();
+    await pp.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.draft==='포터블 테스트 답안',portableKey);
+    const portableDownload=pp.waitForEvent('download');
+    await pp.locator('#backup-export').click();
+    const portableBackup=JSON.parse(fs.readFileSync(await (await portableDownload).path(),'utf8'));
+    check(Object.values(portableBackup.subjects['property-insurance'].records).some(r=>r.draft==='포터블 테스트 답안'),'portable backup includes written answer');
     await pp.locator('.exam-switch a[href="index.html"]').click();
     await pp.locator('a[href="past/index.html"]').click();await pp.locator('.option').nth(0).click();
     check(await pp.locator('#feedback').isVisible(),'portable file:// grades without server');await portable.close();
     check(errors.length===0,'no runtime errors: '+errors.join('; '));
-  } finally {await browser.close();server.kill();}
+    console.log(JSON.stringify({chromiumChecks:checks,errors}));
+  } finally {await browser.close();}
   // WebKit is an engine compatibility check, not a physical iPhone installation test.
   const safari=await webkit.launch({headless:true});
-  try {const context=await safari.newContext({viewport:{width:390,height:844},isMobile:true});const p=await context.newPage();await p.goto(require('node:url').pathToFileURL(path.resolve('dist/portable/past/index.html')).href);await p.locator('.option').nth(1).click();check(await p.locator('#feedback').isVisible(),'WebKit portable grading');await context.close();} finally {await safari.close();}
+  try {
+    const context=await safari.newContext({viewport:{width:390,height:844},isMobile:true,acceptDownloads:true});
+    const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(require('node:url').pathToFileURL(path.resolve('dist/portable/past/index.html')).href);
+    await p.locator('.option').nth(1).click();check(await p.locator('#feedback').isVisible(),'WebKit portable grading');
+    await p.goto(base+'adjuster.html#marine/written');
+    await p.locator('#draft').fill('WebKit 테스트 답안');
+    await p.locator('#flag').click();
+    const key='adjuster:marine:v1:'+await p.locator('#question-id').textContent();
+    await p.waitForFunction(key=>{const r=JSON.parse(localStorage.getItem(key));return r?.draft==='WebKit 테스트 답안'&&r.flag;},key);
+    await p.locator('#record-backup summary').click();
+    const event=p.waitForEvent('download');
+    await p.locator('#backup-export').click();
+    const down=await event, data=JSON.parse(fs.readFileSync(await down.path(),'utf8'));
+    check(Object.values(data.subjects.marine.records).some(r=>r.draft==='WebKit 테스트 답안'&&r.flag),'WebKit adjuster export');
+    await p.reload();
+    check(await p.locator('#draft').inputValue()==='WebKit 테스트 답안','WebKit adjuster draft reload');
+    check(errors.length===0,'no runtime errors: '+errors.join('; '));
+    await context.close();
+  } finally {await safari.close();server.kill();}
   console.log(JSON.stringify({checks,errors}));
 })().catch(error=>{console.error(error);server.kill();process.exitCode=1;});
